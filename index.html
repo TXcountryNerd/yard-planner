@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>YARD//PLANNER TERMINAL</title>
+<style>
+  :root {
+    --bg: #030a03;
+    --phosphor: #33ff66;
+    --phosphor-dim: #1a8f3c;
+    --phosphor-glow: rgba(51, 255, 102, 0.65);
+    --amber-red: #ff4d4d;
+    --warn-yellow: #ffd23f;
+    --good-green: #39ff5c;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--phosphor);
+    font-family: "Courier New", Courier, monospace;
+    min-height: 100%;
+  }
+
+  body {
+    padding: 32px 16px 64px;
+    display: flex;
+    justify-content: center;
+    position: relative;
+    overflow-x: hidden;
+  }
+
+  /* Scanline overlay, CSS-only */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background: repeating-linear-gradient(
+      to bottom,
+      rgba(0, 0, 0, 0.35) 0px,
+      rgba(0, 0, 0, 0.35) 1px,
+      transparent 2px,
+      transparent 3px
+    );
+    z-index: 10;
+    mix-blend-mode: multiply;
+  }
+
+  /* Faint vignette + overall screen curvature feel */
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.55) 100%);
+    z-index: 11;
+  }
+
+  .crt-frame {
+    position: relative;
+    width: 100%;
+    max-width: 760px;
+    background: linear-gradient(180deg, #061006, #030903);
+    border: 2px solid var(--phosphor-dim);
+    border-radius: 10px;
+    padding: 28px clamp(16px, 4vw, 40px) 36px;
+    box-shadow:
+      0 0 8px var(--phosphor-glow),
+      0 0 24px rgba(51, 255, 102, 0.25),
+      inset 0 0 30px rgba(51, 255, 102, 0.08),
+      inset 0 0 2px rgba(51, 255, 102, 0.4);
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 24px;
+    border-bottom: 1px dashed var(--phosphor-dim);
+    padding-bottom: 16px;
+  }
+
+  h1 {
+    margin: 0 0 6px;
+    font-size: clamp(1.3rem, 4vw, 1.9rem);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--phosphor);
+    text-shadow:
+      0 0 4px var(--phosphor-glow),
+      0 0 12px var(--phosphor-glow);
+    animation: flicker 5.5s infinite;
+  }
+
+  .subtitle {
+    margin: 0;
+    font-size: 0.85rem;
+    letter-spacing: 2px;
+    color: var(--phosphor-dim);
+    text-shadow: 0 0 4px rgba(51, 255, 102, 0.4);
+  }
+
+  @keyframes flicker {
+    0%, 100% { opacity: 1; text-shadow: 0 0 4px var(--phosphor-glow), 0 0 12px var(--phosphor-glow); }
+    92% { opacity: 1; text-shadow: 0 0 4px var(--phosphor-glow), 0 0 12px var(--phosphor-glow); }
+    93% { opacity: 0.85; text-shadow: 0 0 2px var(--phosphor-glow); }
+    94% { opacity: 1; text-shadow: 0 0 6px var(--phosphor-glow), 0 0 16px var(--phosphor-glow); }
+    96% { opacity: 0.9; text-shadow: 0 0 3px var(--phosphor-glow); }
+    97% { opacity: 1; text-shadow: 0 0 4px var(--phosphor-glow), 0 0 12px var(--phosphor-glow); }
+  }
+
+  #status {
+    text-align: center;
+    padding: 18px 0;
+    letter-spacing: 2px;
+    font-size: 0.95rem;
+    color: var(--warn-yellow);
+    text-shadow: 0 0 6px rgba(255, 210, 63, 0.6);
+  }
+
+  #status.blink::after {
+    content: "_";
+    animation: blink 1s steps(1) infinite;
+  }
+
+  @keyframes blink {
+    50% { opacity: 0; }
+  }
+
+  #forecast-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .day-row {
+    display: grid;
+    grid-template-columns: 100px 1fr;
+    gap: 4px 16px;
+    padding: 12px 4px;
+    border-bottom: 1px solid rgba(51, 255, 102, 0.15);
+  }
+
+  .day-row:last-child { border-bottom: none; }
+
+  .day-date {
+    color: var(--phosphor);
+    font-weight: bold;
+    letter-spacing: 1px;
+    align-self: center;
+  }
+
+  .day-metrics {
+    color: var(--phosphor-dim);
+    font-size: 0.85rem;
+    grid-column: 1 / -1;
+    letter-spacing: 0.5px;
+  }
+
+  .day-rec {
+    grid-column: 1 / -1;
+    font-size: 0.95rem;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-top: 2px;
+  }
+
+  .rec-no {
+    color: var(--amber-red);
+    text-shadow: 0 0 6px rgba(255, 77, 77, 0.7);
+  }
+
+  .rec-heat {
+    color: var(--warn-yellow);
+    text-shadow: 0 0 6px rgba(255, 210, 63, 0.7);
+  }
+
+  .rec-good {
+    color: var(--good-green);
+    text-shadow: 0 0 6px rgba(57, 255, 92, 0.7);
+  }
+
+  #error-box {
+    text-align: center;
+    color: var(--amber-red);
+    text-shadow: 0 0 6px rgba(255, 77, 77, 0.6);
+    letter-spacing: 1px;
+    padding: 16px 0;
+  }
+
+  footer {
+    margin-top: 24px;
+    text-align: center;
+    font-size: 0.75rem;
+    color: var(--phosphor-dim);
+    letter-spacing: 1px;
+    border-top: 1px dashed var(--phosphor-dim);
+    padding-top: 12px;
+  }
+
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+
+  <div class="crt-frame">
+    <header>
+      <h1>Yard // Planner Terminal</h1>
+      <p class="subtitle">MOWING FORECAST &mdash; 7-DAY OUTLOOK</p>
+    </header>
+
+    <div id="status" class="blink">REFRESHING FORECAST...</div>
+    <div id="error-box" class="hidden"></div>
+    <ul id="forecast-list"></ul>
+
+    <footer>DATA SRC: OPEN-METEO.COM // NO WARRANTY EXPRESSED OR IMPLIED</footer>
+  </div>
+
+<script>
+  const URL_ENDPOINT = "https://api.open-meteo.com/v1/forecast?latitude=30.2&longitude=-95.4&daily=precipitation_probability_max,temperature_2m_max,windspeed_10m_max&forecast_days=7&timezone=America/Chicago&temperature_unit=fahrenheit";
+
+  function recommend(precipProb, tempMax) {
+    if (precipProb > 50) return "Don't mow — rain likely";
+    if (tempMax > 95) return "Mow early morning only — heat";
+    return "Good day to mow";
+  }
+
+  function recClass(rec) {
+    if (rec.startsWith("Don't mow")) return "rec-no";
+    if (rec.startsWith("Mow early")) return "rec-heat";
+    return "rec-good";
+  }
+
+  function formatDate(isoDate) {
+    const d = new Date(isoDate + "T00:00:00");
+    return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+  }
+
+  async function main() {
+    const statusEl = document.getElementById("status");
+    const errorEl = document.getElementById("error-box");
+    const listEl = document.getElementById("forecast-list");
+
+    try {
+      const response = await fetch(URL_ENDPOINT);
+      if (!response.ok) {
+        throw new Error(`Request failed: ${response.status} ${response.statusText}`);
+      }
+      const { daily } = await response.json();
+      const { time, temperature_2m_max, precipitation_probability_max, windspeed_10m_max } = daily;
+
+      listEl.innerHTML = "";
+      for (let i = 0; i < time.length; i++) {
+        const date = time[i];
+        const tempMax = temperature_2m_max[i];
+        const precipProb = precipitation_probability_max[i];
+        const windMax = windspeed_10m_max[i];
+        const rec = recommend(precipProb, tempMax);
+
+        const li = document.createElement("li");
+        li.className = "day-row";
+        li.innerHTML = `
+          <div class="day-date">${formatDate(date)}</div>
+          <div class="day-metrics">HIGH: ${tempMax}&deg;F &nbsp;|&nbsp; PRECIP: ${precipProb}% &nbsp;|&nbsp; WIND: ${windMax} mph</div>
+          <div class="day-rec ${recClass(rec)}">&gt; ${rec}</div>
+        `;
+        listEl.appendChild(li);
+      }
+
+      statusEl.classList.add("hidden");
+    } catch (err) {
+      statusEl.classList.add("hidden");
+      errorEl.classList.remove("hidden");
+      errorEl.textContent = `ERR: FAILED TO FETCH FORECAST — ${err.message}`;
+    }
+  }
+
+  main();
+</script>
+</body>
+</html>
